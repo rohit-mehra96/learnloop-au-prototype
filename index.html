@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LearnLoop AU — Prototype v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  :root {
+    --navy:   #1B2A4A;
+    --blue:   #3B82F6;
+    --blue2:  #2563EB;
+    --green:  #10B981;
+    --amber:  #F59E0B;
+    --red:    #EF4444;
+    --bg:     #0F172A;
+    --surface:#1E293B;
+    --surf2:  #263244;
+    --border: #334155;
+    --text:   #E2E8F0;
+    --muted:  #94A3B8;
+    --white:  #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #1a1a2e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Inter', sans-serif;
+  }
+  .phone-shell {
+    width: 390px;
+    height: 844px;
+    background: var(--bg);
+    border-radius: 44px;
+    overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 0 2px #334155;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .status-bar {
+    background: var(--bg);
+    padding: 14px 24px 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .status-bar span { font-size: 12px; font-weight: 600; color: var(--text); }
+  .screen { flex: 1; overflow-y: auto; overflow-x: hidden; scroll-behavior: smooth; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bottom-nav {
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 8px 0 16px;
+    flex-shrink: 0;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    cursor: pointer; padding: 4px 0;
+  }
+  .nav-icon { font-size: 20px; }
+  .nav-label { font-size: 10px; font-weight: 500; color: var(--muted); }
+  .nav-item.active .nav-label { color: var(--blue); }
+  .nav-item.active .nav-icon { filter: drop-shadow(0 0 4px rgba(59,130,246,0.8)); }
+
+  /* Reusable */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; padding: 10px 18px; border-radius: 12px; border: none;
+    font-family: 'Inter', sans-serif; font-weight: 600; font-size: 14px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue2); }
+  .btn-ghost { background: var(--surf2); color: var(--text); }
+  .btn-green { background: var(--green); color: #fff; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  }
+  .chip-blue { background: rgba(59,130,246,0.2); color: var(--blue); }
+  .chip-green { background: rgba(16,185,129,0.2); color: var(--green); }
+  .chip-amber { background: rgba(245,158,11,0.2); color: var(--amber); }
+  .chip-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .card {
+    background: var(--surface); border-radius: 16px;
+    border: 1px solid var(--border); padding: 16px;
+  }
+  .section-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+  }
+  .section-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .see-all { font-size: 12px; color: var(--blue); font-weight: 600; cursor: pointer; }
+  .progress-bar-bg {
+    height: 6px; background: var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .progress-bar-fill {
+    height: 100%; border-radius: 4px; background: var(--blue);
+    transition: width 0.3s;
+  }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+<div class="phone-shell" id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+// ── MOCK DATA ────────────────────────────────────────────────
+const SCHOOL = { name: "Kellyville Ridge High", code: "KRH2026" };
+
+const CURRICULUM = [
+  {
+    year: "Year 7", subject: "Science", strand: "Biological Sciences",
+    modules: [
+      {
+        title: "Classification of Living Things",
+        topics: [
+          { id: "t1", title: "What is Classification?", duration: "8 min", xp: 40, done: true },
+          { id: "t2", title: "The Five Kingdoms", duration: "11 min", xp: 50, done: true },
+          { id: "t3", title: "Vertebrates & Invertebrates", duration: "9 min", xp: 45, done: false },
+          { id: "t4", title: "Binomial Nomenclature", duration: "7 min", xp: 35, done: false },
+        ]
+      },
+      {
+        title: "Cells: The Building Blocks of Life",
+        topics: [
+          { id: "t5", title: "Cell Theory & History", duration: "10 min", xp: 50, done: false },
+          { id: "t6", title: "Plant vs Animal Cells", duration: "12 min", xp: 55, done: false },
+          { id: "t7", title: "Cell Organelles", duration: "14 min", xp: 60, done: false },
+        ]
+      }
+    ]
+  },
+  {
+    year: "Year 7", subject: "Mathematics", strand: "Number and Algebra",
+    modules: [
+      {
+        title: "Integers and Fractions",
+        topics: [
+          { id: "m1", title: "Positive & Negative Integers", duration: "9 min", xp: 40, done: true },
+          { id: "m2", title: "Operations with Fractions", duration: "13 min", xp: 55, done: false },
+        ]
+      }
+    ]
+  }
+];
+
+const AUDIO = {
+  id: "t3", title: "Vertebrates & Invertebrates",
+  subject: "Year 7 Science", duration: "9:24",
+  transcript: "Welcome to LearnLoop AU. Today we're exploring one of the most fundamental divisions in the animal kingdom — the difference between vertebrates and invertebrates. This topic is part of the ACARA Year 7 Biological Sciences strand. A vertebrate is an animal that has a backbone — also called a vertebral column or spine. Vertebrates include five major groups: fish, amphibians, reptiles, birds, and mammals. Humans are vertebrates. An invertebrate, by contrast, is an animal without a backbone. Invertebrates make up approximately 97% of all animal species on Earth. Examples include insects, spiders, worms, and molluscs like snails and octopuses. When scientists classify animals, they first ask: does this organism have a backbone? This single question splits the entire animal kingdom into two fundamental groups. Let's explore each group in detail, starting with vertebrates.",
+  chapters: ["Introduction", "Vertebrate Groups", "Invertebrate Groups", "Classification Activity", "Summary & Quiz"],
+  relatedVisual: "t3-vis", relatedByte: "t3-byte"
+};
+
+const VISUAL_CARDS = [
+  {
+    id: "v1", emoji: "🦴",
+    title: "What is a Vertebrate?",
+    color: "#1e3a5f",
+    points: ["Has a backbone (vertebral column)", "Internal skeleton (endoskeleton)", "5 groups: Fish, Amphibians, Reptiles, Birds, Mammals", "About 3% of all animal species"],
+    tag: "Key Concept"
+  },
+  {
+    id: "v2", emoji: "🐛",
+    title: "What is an Invertebrate?",
+    color: "#1a3d2b",
+    points: ["No backbone", "May have exoskeleton or soft body", "Includes insects, worms, molluscs, arachnids", "97% of all animal species on Earth"],
+    tag: "Key Concept"
+  },
+  {
+    id: "v3", emoji: "🔬",
+    title: "Classification Key",
+    color: "#3b2060",
+    points: ["Question 1: Does it have a backbone? → YES = Vertebrate", "Question 2: Does it have fur? → YES = Mammal", "Question 3: Does it lay eggs in water? → YES = Amphibian", "Dichotomous keys use yes/no questions"],
+    tag: "Process"
+  },
+  {
+    id: "v4", emoji: "📊",
+    title: "By the Numbers",
+    color: "#1a2e3d",
+    points: ["~66,000 vertebrate species", "~1.3 million invertebrate species", "Largest invertebrate group: Insects (1M+ species)", "Heaviest invertebrate: Colossal squid (~700kg)"],
+    tag: "Data"
+  }
+];
+
+const BYTE = {
+  concept: {
+    title: "Vertebrates vs Invertebrates",
+    body: "Animals are classified into two major groups based on whether they have a backbone. Vertebrates have a backbone and include mammals, birds, reptiles, amphibians, and fish. Invertebrates lack a backbone and represent 97% of all animal species, including insects, worms, arachnids, and molluscs.",
+    emoji: "🦎"
+  },
+  example: {
+    title: "Real World Example",
+    body: "A blue whale is a vertebrate — it's a mammal with a clear spine running through its body. A blue-ringed octopus is an invertebrate — despite being highly intelligent, it has no backbone at all, only a soft mantle body. Both live in the ocean, yet belong to completely different branches of the animal kingdom.",
+    emoji: "🐳"
+  },
+  quiz: [
+    { q: "Which of these is a vertebrate?", opts: ["Butterfly", "Earthworm", "Platypus", "Crab"], ans: 2 },
+    { q: "Approximately what % of animals are invertebrates?", opts: ["25%", "50%", "75%", "97%"], ans: 3 },
+    { q: "Which feature ALL vertebrates share?", opts: ["Fur or hair", "A backbone", "Live birth", "Warm blood"], ans: 1 },
+  ]
+};
+
+const CHAT_CHANNELS = [
+  {
+    id: "ch1", name: "#yr7-science", type: "class",
+    teacher: "Ms. Johnson", unread: 2,
+    messages: [
+      { id: 1, sender: "Ms. Johnson", avatar: "👩‍🏫", time: "8:42am", text: "Good morning Year 7! Don't forget today's ByteLearn quiz on Vertebrates counts toward your participation mark 🎯", isTeacher: true },
+      { id: 2, sender: "Lachlan M.", avatar: "😎", time: "8:51am", text: "Is the colossal squid really 700kg? that's insane 🦑", isTeacher: false },
+      { id: 3, sender: "Ms. Johnson", avatar: "👩‍🏫", time: "8:54am", text: "Ha! Yes — the mantle alone can be 2.5m. Nature is wild. Great that you're reading the VisualSnap cards!", isTeacher: true },
+      { id: 4, sender: "Priya K.", avatar: "🌸", time: "9:10am", text: "Ms J, can a platypus really be a vertebrate even though it lays eggs?", isTeacher: false },
+      { id: 5, sender: "Ms. Johnson", avatar: "👩‍🏫", time: "9:14am", text: "Great question Priya! Yes — laying eggs doesn't disqualify you from being a vertebrate. Platypus is a monotreme mammal (egg-laying mammal). See you in class! 🥚🦦", isTeacher: true },
+    ]
+  },
+  {
+    id: "ch2", name: "#yr7-maths", type: "class",
+    teacher: "Mr. Patel", unread: 0,
+    messages: [
+      { id: 1, sender: "Mr. Patel", avatar: "👨‍🏫", time: "Yesterday", text: "Fractions worksheet due Friday. If you're stuck, message me here and I'll help.", isTeacher: true },
+    ]
+  },
+  {
+    id: "ch3", name: "Study Group — Science", type: "group",
+    teacher: null, unread: 5,
+    messages: [
+      { id: 1, sender: "Maya T.", avatar: "📚", time: "7:30pm", text: "anyone done the vertebrates audio yet? i have a question about classification keys", isTeacher: false },
+      { id: 2, sender: "Lachlan M.", avatar: "😎", time: "7:45pm", text: "yeah watch the VisualSnap card #3 it explains it well", isTeacher: false },
+      { id: 3, sender: "Priya K.", avatar: "🌸", time: "7:52pm", text: "omg this ByteLearn quiz is hard lol", isTeacher: false },
+      { id: 4, sender: "Maya T.", avatar: "📚", time: "8:01pm", text: "i got 3/3 first try!! the audio really helps", isTeacher: false },
+      { id: 5, sender: "Lachlan M.", avatar: "😎", time: "8:10pm", text: "ok fine i'll actually listen to it 😭🔥", isTeacher: false },
+    ]
+  }
+];
+
+const TEACHER_STATS = {
+  class: "Year 7 Science",
+  students: 28,
+  activeThisWeek: 22,
+  audioCompletionRate: 68,
+  atRisk: [
+    { name: "Jake W.", issue: "No activity in 5 days", streak: 0 },
+    { name: "Chloe B.", issue: "Quiz fail rate >60%", streak: 2 },
+  ]
+};
+
+// ── ONBOARDING ───────────────────────────────────────────────
+function Onboarding({ onDone }) {
+  const [step, setStep] = useState(0);
+  const steps = [
+    {
+      emoji: "🎧",
+      title: "Listen to your syllabus",
+      body: "Every ACARA topic — converted to podcast-style audio. Study on the bus, before school, anywhere.",
+      cta: "Next"
+    },
+    {
+      emoji: "💬",
+      title: "Chat with your teacher",
+      body: "Ask questions, get answers — without waiting for the next class. Your teacher is one message away.",
+      cta: "Next"
+    },
+    {
+      emoji: "⚡",
+      title: "Learn in 5 minutes",
+      body: "Visual cards + micro-quizzes for every topic. Fast, focused, effective.",
+      cta: "Next"
+    },
+    {
+      emoji: "🔥",
+      title: "Build your streak",
+      body: "Earn XP, badges and maintain your daily streak. Your progress is tracked and shared with your teacher.",
+      cta: "Get Started"
+    }
+  ];
+  const s = steps[step];
+  return (
+    <div style={{ height: "100%", background: "linear-gradient(160deg, #0f172a 0%, #1e2d4a 100%)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 24px" }}>
+      <div style={{ display: "flex", gap: "6px", marginBottom: "40px" }}>
+        {steps.map((_, i) => (
+          <div key={i} style={{ width: i === step ? 24 : 8, height: 8, borderRadius: 4, background: i <= step ? "#3B82F6" : "#334155", transition: "all 0.3s" }} />
+        ))}
+      </div>
+      <div style={{ fontSize: 72, marginBottom: 24 }}>{s.emoji}</div>
+      <h2 style={{ fontSize: 24, fontWeight: 800, color: "#fff", textAlign: "center", marginBottom: 12 }}>{s.title}</h2>
+      <p style={{ fontSize: 15, color: "#94A3B8", textAlign: "center", lineHeight: 1.6, marginBottom: 40 }}>{s.body}</p>
+      <div style={{ background: "rgba(59,130,246,0.1)", borderRadius: 12, padding: "10px 16px", marginBottom: 32, width: "100%" }}>
+        <p style={{ fontSize: 12, color: "#94A3B8", textAlign: "center" }}>
+          🏫 School: <strong style={{ color: "#E2E8F0" }}>{SCHOOL.name}</strong> · Code: <strong style={{ color: "#3B82F6" }}>{SCHOOL.code}</strong>
+        </p>
+      </div>
+      <button className="btn btn-primary" style={{ width: "100%", padding: "14px", fontSize: 16 }}
+        onClick={() => step < steps.length - 1 ? setStep(step + 1) : onDone()}>
+        {s.cta}
+      </button>
+    </div>
+  );
+}
+
+// ── HOME SCREEN ───────────────────────────────────────────────
+function Home({ navigate }) {
+  const streak = 7; const xp = 2840; const level = 8;
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      {/* Header */}
+      <div style={{ padding: "16px 0 12px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div>
+          <p style={{ fontSize: 12, color: "var(--muted)" }}>🏫 {SCHOOL.name}</p>
+          <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>Good morning, Maya 👋</h1>
+          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 2 }}>Year 7 · Science & Maths</p>
+        </div>
+        <div style={{ textAlign: "center" }}>
+          <div style={{ width: 44, height: 44, borderRadius: 22, background: "linear-gradient(135deg,#3B82F6,#2563EB)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#fff" }}>M</div>
+          <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 2 }}>Lv {level}</div>
+        </div>
+      </div>
+
+      {/* Streak / XP */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
+        {[
+          { label: "Day Streak", val: `🔥 ${streak}`, sub: "days" },
+          { label: "Total XP", val: `⚡ ${xp.toLocaleString()}`, sub: "points" },
+          { label: "Chapters", val: "📖 14", sub: "completed" },
+        ].map(s => (
+          <div key={s.label} className="card" style={{ padding: 12, textAlign: "center" }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: "var(--text)" }}>{s.val}</div>
+            <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 2 }}>{s.sub}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Continue Learning */}
+      <div className="card" style={{ marginBottom: 14, cursor: "pointer", background: "linear-gradient(135deg, #1e293b 0%, #1e3a5f 100%)", border: "1px solid #2563EB" }}
+        onClick={() => navigate("audio")}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+          <div style={{ flex: 1 }}>
+            <div className="chip chip-blue" style={{ marginBottom: 8 }}>Continue Listening</div>
+            <p style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", marginBottom: 4 }}>Vertebrates & Invertebrates</p>
+            <p style={{ fontSize: 12, color: "var(--muted)" }}>Year 7 Science · Chapter 2 of 5</p>
+            <div style={{ marginTop: 10 }}>
+              <div className="progress-bar-bg"><div className="progress-bar-fill" style={{ width: "35%" }} /></div>
+              <p style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>35% · ~6 min remaining</p>
+            </div>
+          </div>
+          <div style={{ fontSize: 36, marginLeft: 12 }}>🎧</div>
+        </div>
+      </div>
+
+      {/* Unread chat notification */}
+      <div className="card" style={{ marginBottom: 14, cursor: "pointer", borderColor: "#F59E0B" }}
+        onClick={() => navigate("chat")}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ fontSize: 28 }}>💬</div>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Ms. Johnson replied in #yr7-science</p>
+            <p style={{ fontSize: 12, color: "var(--muted)" }}>"Great question Priya! Yes — laying eggs doesn't..."</p>
+          </div>
+          <div style={{ background: "#EF4444", borderRadius: 12, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: "#fff" }}>2</div>
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="section-header">
+        <span className="section-title">Quick Actions</span>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
+        {[
+          { emoji: "🃏", label: "VisualSnap", sub: "Infographic cards", action: "visual" },
+          { emoji: "⚡", label: "ByteLearn", sub: "5-min quiz", action: "byte" },
+          { emoji: "📚", label: "Curriculum", sub: "Browse all topics", action: "learn" },
+          { emoji: "📈", label: "My Progress", sub: "Streaks & badges", action: "progress" },
+        ].map(a => (
+          <div key={a.label} className="card" style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 10, padding: 12 }}
+            onClick={() => navigate(a.action)}>
+            <div style={{ fontSize: 24 }}>{a.emoji}</div>
+            <div>
+              <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{a.label}</p>
+              <p style={{ fontSize: 11, color: "var(--muted)" }}>{a.sub}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Daily Challenge */}
+      <div className="card" style={{ background: "linear-gradient(135deg,#1a2e3d 0%,#1a3d2b 100%)", borderColor: "var(--green)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div className="chip chip-green" style={{ marginBottom: 6 }}>Daily Challenge</div>
+            <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>Complete today's ByteLearn quiz</p>
+            <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>+75 XP · Keeps your streak alive 🔥</p>
+          </div>
+          <button className="btn btn-green" style={{ padding: "8px 14px", fontSize: 13 }}
+            onClick={() => navigate("byte")}>Start</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── LEARN SCREEN ─────────────────────────────────────────────
+function Learn({ navigate }) {
+  const [expanded, setExpanded] = useState(0);
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 12px" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>Curriculum 📚</h1>
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>ACARA v9.0 · {SCHOOL.name}</p>
+      </div>
+      {CURRICULUM.map((subj, si) => (
+        <div key={si} style={{ marginBottom: 12 }}>
+          <div className="card" style={{ padding: "12px 14px", marginBottom: 8, background: "linear-gradient(135deg, #1e293b, #1e3a5f)" }}>
+            <p style={{ fontSize: 11, color: "var(--blue)", fontWeight: 600 }}>{subj.year} · {subj.strand}</p>
+            <p style={{ fontSize: 16, fontWeight: 800, color: "var(--text)" }}>{subj.subject}</p>
+          </div>
+          {subj.modules.map((mod, mi) => (
+            <div key={mi} className="card" style={{ marginBottom: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer", marginBottom: expanded === `${si}-${mi}` ? 10 : 0 }}
+                onClick={() => setExpanded(expanded === `${si}-${mi}` ? null : `${si}-${mi}`)}>
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{mod.title}</p>
+                  <p style={{ fontSize: 11, color: "var(--muted)" }}>{mod.topics.length} topics · {mod.topics.filter(t=>t.done).length} done</p>
+                </div>
+                <span style={{ color: "var(--muted)", fontSize: 18 }}>{expanded === `${si}-${mi}` ? "▲" : "▼"}</span>
+              </div>
+              {expanded === `${si}-${mi}` && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  {mod.topics.map(topic => (
+                    <div key={topic.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", background: "var(--surf2)", borderRadius: 10, cursor: "pointer" }}
+                      onClick={() => navigate("audio")}>
+                      <div style={{ fontSize: 18 }}>{topic.done ? "✅" : "🎧"}</div>
+                      <div style={{ flex: 1 }}>
+                        <p style={{ fontSize: 13, fontWeight: 600, color: topic.done ? "var(--muted)" : "var(--text)" }}>{topic.title}</p>
+                        <p style={{ fontSize: 11, color: "var(--muted)" }}>{topic.duration} · {topic.xp} XP</p>
+                      </div>
+                      {!topic.done && <span style={{ color: "var(--blue)", fontSize: 16 }}>▶</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── AUDIO PLAYER ──────────────────────────────────────────────
+function AudioPlayer({ navigate }) {
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(35);
+  const [speed, setSpeed] = useState("1.0x");
+  const [chapter, setChapter] = useState(1);
+  const [bookmarked, setBookmarked] = useState(false);
+  const speeds = ["0.75x","1.0x","1.25x","1.5x","2.0x"];
+  const nextSpeedIdx = (speeds.indexOf(speed) + 1) % speeds.length;
+
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 4px", display: "flex", alignItems: "center", gap: 8 }}>
+        <button className="btn btn-ghost" style={{ padding: "6px 10px", fontSize: 13 }} onClick={() => navigate("learn")}>← Back</button>
+        <div style={{ flex: 1 }} />
+        <button onClick={() => setBookmarked(!bookmarked)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 20 }}>
+          {bookmarked ? "🔖" : "📄"}
+        </button>
+      </div>
+
+      {/* Album art */}
+      <div style={{ background: "linear-gradient(135deg,#1e3a5f,#1a2e3d)", borderRadius: 20, padding: "28px 24px", marginBottom: 16, textAlign: "center" }}>
+        <div style={{ fontSize: 56, marginBottom: 12 }}>🦎</div>
+        <p style={{ fontSize: 11, color: "var(--blue)", fontWeight: 600, marginBottom: 4 }}>YEAR 7 SCIENCE · ACARA v9.0</p>
+        <h2 style={{ fontSize: 18, fontWeight: 800, color: "var(--white)", marginBottom: 4 }}>{AUDIO.title}</h2>
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>Biological Sciences · Vertebrates & Invertebrates</p>
+        <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 10 }}>
+          <span className="chip chip-blue">🎓 ACARA Aligned</span>
+          <span className="chip chip-green">+45 XP</span>
+        </div>
+      </div>
+
+      {/* Progress */}
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>3:16</span>
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>9:24</span>
+        </div>
+        <div className="progress-bar-bg" style={{ height: 8, marginBottom: 12, cursor: "pointer" }}>
+          <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <button onClick={() => setProgress(Math.max(0, progress - 15))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: "var(--text)" }}>⏮</button>
+          <button onClick={() => setPlaying(!playing)}
+            style={{ width: 56, height: 56, borderRadius: 28, background: "var(--blue)", border: "none", cursor: "pointer", fontSize: 26, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {playing ? "⏸" : "▶"}
+          </button>
+          <button onClick={() => setProgress(Math.min(100, progress + 15))} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 22, color: "var(--text)" }}>⏭</button>
+          <button onClick={() => setSpeed(speeds[nextSpeedIdx])} className="chip chip-blue" style={{ cursor: "pointer", border: "none" }}>{speed}</button>
+        </div>
+      </div>
+
+      {/* Chapters */}
+      <div className="card" style={{ marginBottom: 12 }}>
+        <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 10 }}>Chapters</p>
+        {AUDIO.chapters.map((ch, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", borderBottom: i < AUDIO.chapters.length - 1 ? "1px solid var(--border)" : "none", cursor: "pointer" }}
+            onClick={() => setChapter(i)}>
+            <span style={{ fontSize: 14 }}>{i < chapter ? "✅" : i === chapter ? "▶" : "○"}</span>
+            <span style={{ fontSize: 13, color: i === chapter ? "var(--blue)" : "var(--text)", fontWeight: i === chapter ? 700 : 400 }}>{ch}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Related */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <div className="card" style={{ cursor: "pointer", textAlign: "center", padding: 12 }} onClick={() => navigate("visual")}>
+          <div style={{ fontSize: 24, marginBottom: 4 }}>🃏</div>
+          <p style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>VisualSnap</p>
+          <p style={{ fontSize: 11, color: "var(--muted)" }}>4 cards for this topic</p>
+        </div>
+        <div className="card" style={{ cursor: "pointer", textAlign: "center", padding: 12 }} onClick={() => navigate("byte")}>
+          <div style={{ fontSize: 24, marginBottom: 4 }}>⚡</div>
+          <p style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>ByteLearn Quiz</p>
+          <p style={{ fontSize: 11, color: "var(--muted)" }}>3 questions · +75 XP</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── VISUAL SNAP ───────────────────────────────────────────────
+function VisualSnap() {
+  const [idx, setIdx] = useState(0);
+  const [saved, setSaved] = useState([]);
+  const card = VISUAL_CARDS[idx];
+
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 8px" }}>
+        <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--text)" }}>VisualSnap 🃏</h1>
+        <p style={{ fontSize: 12, color: "var(--muted)" }}>Vertebrates & Invertebrates · Year 7 Science</p>
+      </div>
+      <div style={{ display: "flex", gap: "5px", marginBottom: 16 }}>
+        {VISUAL_CARDS.map((_, i) => (
+          <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i === idx ? "var(--blue)" : "var(--border)", cursor: "pointer" }}
+            onClick={() => setIdx(i)} />
+        ))}
+      </div>
+
+      <div style={{ background: card.color, borderRadius: 20, padding: "28px 20px", marginBottom: 14, minHeight: 280, border: "1px solid rgba(255,255,255,0.1)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
+          <span className="chip chip-blue" style={{ fontSize: 10 }}>{card.tag}</span>
+          <span style={{ fontSize: 36 }}>{card.emoji}</span>
+        </div>
+        <h2 style={{ fontSize: 18, fontWeight: 800, color: "#fff", marginBottom: 16 }}>{card.title}</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {card.points.map((pt, i) => (
+            <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+              <div style={{ width: 6, height: 6, borderRadius: 3, background: "#3B82F6", flexShrink: 0, marginTop: 6 }} />
+              <p style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", lineHeight: 1.5 }}>{pt}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+        <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setIdx(Math.max(0, idx - 1))}>← Prev</button>
+        <button className="btn btn-primary" style={{ flex: 1 }} onClick={() => setIdx(Math.min(VISUAL_CARDS.length - 1, idx + 1))}>Next →</button>
+      </div>
+      <button className="btn" style={{ width: "100%", background: saved.includes(idx) ? "rgba(16,185,129,0.2)" : "var(--surf2)", color: saved.includes(idx) ? "var(--green)" : "var(--text)" }}
+        onClick={() => setSaved(saved.includes(idx) ? saved.filter(s=>s!==idx) : [...saved, idx])}>
+        {saved.includes(idx) ? "✅ Saved to Collection" : "⭐ Save to Collection"}
+      </button>
+      <p style={{ textAlign: "center", fontSize: 11, color: "var(--muted)", marginTop: 10 }}>Card {idx+1} of {VISUAL_CARDS.length}</p>
+    </div>
+  );
+}
+
+// ── BYTE LEARN ────────────────────────────────────────────────
+function ByteLearn() {
+  const [stage, setStage] = useState("concept"); // concept | example | quiz | result
+  const [qIdx, setQIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [answers, setAnswers] = useState([]);
+
+  const submitAnswer = () => {
+    const newAnswers = [...answers, selected];
+    setAnswers(newAnswers);
+    setSelected(null);
+    if (qIdx < BYTE.quiz.length - 1) setQIdx(qIdx + 1);
+    else setStage("result");
+  };
+  const score = answers.filter((a, i) => a === BYTE.quiz[i]?.ans).length;
+  const xpEarned = score === 3 ? 75 : score === 2 ? 50 : 25;
+
+  if (stage === "result") return (
+    <div style={{ padding: "32px 20px", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
+      <div style={{ fontSize: 64 }}>{score === 3 ? "🏆" : score === 2 ? "⭐" : "📖"}</div>
+      <h2 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)", textAlign: "center" }}>
+        {score === 3 ? "Perfect Score!" : score === 2 ? "Well Done!" : "Keep Practising!"}
+      </h2>
+      <p style={{ fontSize: 15, color: "var(--muted)", textAlign: "center" }}>{score} / {BYTE.quiz.length} correct</p>
+      <div className="card" style={{ width: "100%", textAlign: "center" }}>
+        <p style={{ fontSize: 28, fontWeight: 800, color: "var(--amber)" }}>+{xpEarned} XP ⚡</p>
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>Added to your total · Streak maintained 🔥</p>
+      </div>
+      <button className="btn btn-primary" style={{ width: "100%", padding: 14 }} onClick={() => { setStage("concept"); setQIdx(0); setAnswers([]); }}>Try Again</button>
+    </div>
+  );
+
+  if (stage === "quiz") {
+    const q = BYTE.quiz[qIdx];
+    return (
+      <div style={{ padding: "0 16px 16px" }}>
+        <div style={{ padding: "16px 0 8px" }}>
+          <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+            {BYTE.quiz.map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= qIdx ? "var(--blue)" : "var(--border)" }} />)}
+          </div>
+          <p style={{ fontSize: 12, color: "var(--muted)" }}>Question {qIdx + 1} of {BYTE.quiz.length} · +{qIdx===0?75:qIdx===1?50:25} XP</p>
+        </div>
+        <div className="card" style={{ marginBottom: 16, background: "linear-gradient(135deg,#1e293b,#1e3a5f)" }}>
+          <p style={{ fontSize: 16, fontWeight: 700, color: "var(--text)", lineHeight: 1.5 }}>{q.q}</p>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+          {q.opts.map((opt, i) => (
+            <div key={i}
+              style={{ padding: "14px 16px", borderRadius: 12, border: `2px solid ${selected === i ? "var(--blue)" : "var(--border)"}`, background: selected === i ? "rgba(59,130,246,0.15)" : "var(--surface)", cursor: "pointer", color: "var(--text)", fontSize: 14, fontWeight: 500, transition: "all 0.2s" }}
+              onClick={() => setSelected(i)}>{opt}</div>
+          ))}
+        </div>
+        <button className="btn btn-primary" style={{ width: "100%", padding: 14 }} disabled={selected === null}
+          onClick={submitAnswer}>Submit Answer →</button>
+      </div>
+    );
+  }
+
+  const content = stage === "concept" ? BYTE.concept : BYTE.example;
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 8px" }}>
+        <h1 style={{ fontSize: 20, fontWeight: 800, color: "var(--text)" }}>ByteLearn ⚡</h1>
+        <p style={{ fontSize: 12, color: "var(--muted)" }}>Vertebrates & Invertebrates · Year 7 Science · ACARA</p>
+      </div>
+      <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+        {["concept","example","quiz"].map((s,i) => (
+          <div key={s} style={{ flex:1, padding: "6px", textAlign:"center", borderRadius:8, background: s===stage?"var(--blue)":"var(--surf2)", color: s===stage?"#fff":"var(--muted)", fontSize:11, fontWeight:700 }}>
+            {s==="concept"?"📖 Learn":s==="example"?"💡 Example":"❓ Quiz"}
+          </div>
+        ))}
+      </div>
+      <div className="card" style={{ marginBottom: 14, padding: 20 }}>
+        <div style={{ fontSize: 36, marginBottom: 12 }}>{content.emoji}</div>
+        <h2 style={{ fontSize: 16, fontWeight: 800, color: "var(--text)", marginBottom: 10 }}>{content.title}</h2>
+        <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.7 }}>{content.body}</p>
+      </div>
+      <button className="btn btn-primary" style={{ width: "100%", padding: 14 }}
+        onClick={() => setStage(stage === "concept" ? "example" : "quiz")}>
+        {stage === "concept" ? "See Example →" : "Start Quiz →"}
+      </button>
+    </div>
+  );
+}
+
+// ── CHAT SCREEN ───────────────────────────────────────────────
+function Chat() {
+  const [activeChannel, setActiveChannel] = useState(null);
+  const [newMsg, setNewMsg] = useState("");
+  const [messages, setMessages] = useState({});
+  const bottomRef = useRef(null);
+
+  const getMessages = (chId) => messages[chId] || CHAT_CHANNELS.find(c=>c.id===chId)?.messages || [];
+
+  const send = () => {
+    if (!newMsg.trim() || !activeChannel) return;
+    const ch = CHAT_CHANNELS.find(c=>c.id===activeChannel);
+    const newM = { id: Date.now(), sender: "Maya T.", avatar: "📚", time: "Now", text: newMsg, isTeacher: false };
+    setMessages(prev => ({ ...prev, [activeChannel]: [...getMessages(activeChannel), newM] }));
+    setNewMsg("");
+  };
+
+  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, activeChannel]);
+
+  if (activeChannel) {
+    const ch = CHAT_CHANNELS.find(c=>c.id===activeChannel);
+    const msgs = getMessages(activeChannel);
+    return (
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ padding: "12px 16px", background: "var(--surface)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10 }}>
+          <button onClick={() => setActiveChannel(null)} style={{ background: "none", border: "none", color: "var(--blue)", cursor: "pointer", fontSize: 20 }}>←</button>
+          <div>
+            <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{ch.name}</p>
+            {ch.teacher && <p style={{ fontSize: 11, color: "var(--muted)" }}>Teacher: {ch.teacher}</p>}
+          </div>
+          <div style={{ marginLeft: "auto" }}>
+            <span style={{ fontSize: 10, color: "var(--green)" }}>🟢 Active</span>
+          </div>
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {msgs.map(msg => (
+            <div key={msg.id} style={{ display: "flex", gap: 8, alignItems: "flex-start", flexDirection: msg.sender === "Maya T." ? "row-reverse" : "row" }}>
+              <div style={{ width: 32, height: 32, borderRadius: 16, background: msg.isTeacher ? "rgba(59,130,246,0.3)" : "var(--surf2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, flexShrink: 0 }}>
+                {msg.avatar}
+              </div>
+              <div style={{ maxWidth: "72%" }}>
+                <p style={{ fontSize: 10, color: "var(--muted)", marginBottom: 3, textAlign: msg.sender === "Maya T." ? "right" : "left" }}>
+                  {msg.sender} · {msg.time}{msg.isTeacher ? " 👩‍🏫" : ""}
+                </p>
+                <div style={{ padding: "8px 12px", borderRadius: msg.sender === "Maya T." ? "16px 4px 16px 16px" : "4px 16px 16px 16px", background: msg.sender === "Maya T." ? "var(--blue)" : msg.isTeacher ? "rgba(59,130,246,0.2)" : "var(--surf2)", border: msg.isTeacher ? "1px solid rgba(59,130,246,0.3)" : "none" }}>
+                  <p style={{ fontSize: 13, color: "var(--text)", lineHeight: 1.5 }}>{msg.text}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+          <div ref={bottomRef} />
+        </div>
+        <div style={{ padding: "10px 14px", background: "var(--surface)", borderTop: "1px solid var(--border)", display: "flex", gap: 8 }}>
+          <input value={newMsg} onChange={e => setNewMsg(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && send()}
+            placeholder="Message..." style={{ flex: 1, background: "var(--surf2)", border: "1px solid var(--border)", borderRadius: 20, padding: "9px 14px", color: "var(--text)", fontSize: 14, fontFamily: "Inter, sans-serif", outline: "none" }} />
+          <button onClick={send} style={{ width: 38, height: 38, borderRadius: 19, background: "var(--blue)", border: "none", cursor: "pointer", fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center" }}>↑</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 12px" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>Chat 💬</h1>
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>Powered by Stream Chat · {SCHOOL.name}</p>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {CHAT_CHANNELS.map(ch => (
+          <div key={ch.id} className="card" style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 12 }}
+            onClick={() => setActiveChannel(ch.id)}>
+            <div style={{ width: 44, height: 44, borderRadius: 22, background: ch.type === "class" ? "rgba(59,130,246,0.2)" : "rgba(16,185,129,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>
+              {ch.type === "class" ? "📚" : "👥"}
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{ch.name}</p>
+                {ch.unread > 0 && <div style={{ background: "var(--red)", borderRadius: 12, padding: "2px 8px", fontSize: 11, fontWeight: 700, color: "#fff" }}>{ch.unread}</div>}
+              </div>
+              <p style={{ fontSize: 12, color: "var(--muted)" }}>
+                {ch.type === "class" ? `Teacher: ${ch.teacher}` : "Peer study group"}
+              </p>
+              <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {ch.messages[ch.messages.length - 1]?.text}
+              </p>
+            </div>
+          </div>
+        ))}
+        <div className="card" style={{ background: "rgba(16,185,129,0.05)", borderColor: "var(--green)", padding: 14 }}>
+          <p style={{ fontSize: 12, color: "var(--muted)", textAlign: "center" }}>
+            🔒 All messages encrypted · Moderated by your teacher · AWS Sydney region
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── PROGRESS SCREEN ───────────────────────────────────────────
+function Progress() {
+  const badges = [
+    { emoji: "🔥", label: "7-Day Streak", earned: true },
+    { emoji: "🎧", label: "First Listen", earned: true },
+    { emoji: "🃏", label: "Card Collector", earned: true },
+    { emoji: "⚡", label: "Quiz Master", earned: false },
+    { emoji: "💬", label: "Collaborator", earned: false },
+    { emoji: "🏆", label: "Top of Class", earned: false },
+  ];
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 12px" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>My Progress 📈</h1>
+        <p style={{ fontSize: 13, color: "var(--muted)" }}>Term 2, 2026 · Week 7</p>
+      </div>
+      {/* XP / Level */}
+      <div className="card" style={{ marginBottom: 14, background: "linear-gradient(135deg,#1e293b,#1e3a5f)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+          <div>
+            <p style={{ fontSize: 12, color: "var(--blue)", fontWeight: 600 }}>LEVEL 8 — EXPLORER</p>
+            <p style={{ fontSize: 26, fontWeight: 800, color: "var(--text)" }}>2,840 XP ⚡</p>
+          </div>
+          <div style={{ fontSize: 36 }}>🔥</div>
+        </div>
+        <div className="progress-bar-bg" style={{ height: 8 }}>
+          <div className="progress-bar-fill" style={{ width: "71%", background: "linear-gradient(90deg,#3B82F6,#10B981)" }} />
+        </div>
+        <p style={{ fontSize: 11, color: "var(--muted)", marginTop: 6 }}>840 XP to Level 9 · 7-day streak active 🔥</p>
+      </div>
+
+      {/* Stats Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+        {[
+          { label: "Chapters Done", val: "14", emoji: "🎧" },
+          { label: "Quizzes Passed", val: "9/11", emoji: "⚡" },
+          { label: "Cards Saved", val: "12", emoji: "🃏" },
+          { label: "Chat Messages", val: "28", emoji: "💬" },
+        ].map(s => (
+          <div key={s.label} className="card" style={{ textAlign: "center", padding: 14 }}>
+            <div style={{ fontSize: 24, marginBottom: 4 }}>{s.emoji}</div>
+            <p style={{ fontSize: 20, fontWeight: 800, color: "var(--text)" }}>{s.val}</p>
+            <p style={{ fontSize: 11, color: "var(--muted)" }}>{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Subject progress */}
+      <div className="card" style={{ marginBottom: 14 }}>
+        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 12 }}>Subject Progress</p>
+        {[
+          { subj: "Year 7 Science", pct: 40, color: "#3B82F6" },
+          { subj: "Year 7 Mathematics", pct: 22, color: "#10B981" },
+        ].map(s => (
+          <div key={s.subj} style={{ marginBottom: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+              <p style={{ fontSize: 12, color: "var(--text)", fontWeight: 600 }}>{s.subj}</p>
+              <p style={{ fontSize: 12, color: "var(--muted)" }}>{s.pct}%</p>
+            </div>
+            <div className="progress-bar-bg">
+              <div className="progress-bar-fill" style={{ width: `${s.pct}%`, background: s.color }} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Badges */}
+      <div className="card">
+        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 12 }}>Badges</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+          {badges.map(b => (
+            <div key={b.label} style={{ textAlign: "center", opacity: b.earned ? 1 : 0.35 }}>
+              <div style={{ fontSize: 28, marginBottom: 4 }}>{b.emoji}</div>
+              <p style={{ fontSize: 10, color: b.earned ? "var(--text)" : "var(--muted)", fontWeight: 600 }}>{b.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── TEACHER VIEW ──────────────────────────────────────────────
+function TeacherView({ onBack }) {
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 8px", display: "flex", alignItems: "center", gap: 8 }}>
+        <button onClick={onBack} style={{ background: "none", border: "none", color: "var(--blue)", cursor: "pointer", fontSize: 20 }}>←</button>
+        <div>
+          <p style={{ fontSize: 11, color: "var(--blue)", fontWeight: 600 }}>TEACHER DASHBOARD 👩‍🏫</p>
+          <h2 style={{ fontSize: 17, fontWeight: 800, color: "var(--text)" }}>{TEACHER_STATS.class}</h2>
+        </div>
+      </div>
+
+      {/* Class Stats */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+        {[
+          { label: "Students", val: TEACHER_STATS.students, emoji: "👩‍🎓", color: "var(--blue)" },
+          { label: "Active This Week", val: TEACHER_STATS.activeThisWeek, emoji: "🟢", color: "var(--green)" },
+          { label: "Audio Completion", val: `${TEACHER_STATS.audioCompletionRate}%`, emoji: "🎧", color: "var(--amber)" },
+          { label: "At-Risk Students", val: TEACHER_STATS.atRisk.length, emoji: "⚠️", color: "var(--red)" },
+        ].map(s => (
+          <div key={s.label} className="card" style={{ textAlign: "center", padding: 14 }}>
+            <div style={{ fontSize: 20, marginBottom: 4 }}>{s.emoji}</div>
+            <p style={{ fontSize: 22, fontWeight: 800, color: s.color }}>{s.val}</p>
+            <p style={{ fontSize: 11, color: "var(--muted)" }}>{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* At-Risk Students */}
+      <div className="card" style={{ marginBottom: 14, borderColor: "var(--red)" }}>
+        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 10 }}>⚠️ Needs Attention</p>
+        {TEACHER_STATS.atRisk.map(s => (
+          <div key={s.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
+            <div>
+              <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{s.name}</p>
+              <p style={{ fontSize: 11, color: "var(--red)" }}>{s.issue}</p>
+            </div>
+            <div style={{ textAlign: "center" }}>
+              <p style={{ fontSize: 11, color: "var(--muted)" }}>Streak</p>
+              <p style={{ fontSize: 14, fontWeight: 800, color: s.streak === 0 ? "var(--red)" : "var(--amber)" }}>🔥 {s.streak}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Student leaderboard */}
+      <div className="card" style={{ marginBottom: 14 }}>
+        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 10 }}>🏆 Top Students This Week</p>
+        {[
+          { name: "Maya T.", xp: 340, chapters: 5 },
+          { name: "Priya K.", xp: 290, chapters: 4 },
+          { name: "Lachlan M.", xp: 215, chapters: 3 },
+        ].map((s, i) => (
+          <div key={s.name} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: i < 2 ? "1px solid var(--border)" : "none" }}>
+            <p style={{ fontSize: 14, fontWeight: 800, color: ["#F59E0B","#94A3B8","#CD7F32"][i], width: 20 }}>{i+1}</p>
+            <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", flex: 1 }}>{s.name}</p>
+            <span className="chip chip-blue">{s.xp} XP</span>
+            <span className="chip chip-green">{s.chapters} ch.</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Content coverage */}
+      <div className="card">
+        <p style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 10 }}>📋 Content Source</p>
+        <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.6 }}>
+          All content sourced from <strong style={{ color: "var(--text)" }}>ACARA v9.0</strong> under CC BY 4.0 licence.<br />
+          Audio generated via <strong style={{ color: "var(--text)" }}>Amazon Polly Neural TTS</strong>.<br />
+          Chat powered by <strong style={{ color: "var(--text)" }}>Stream Chat</strong> · Data stored AWS Sydney.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── PROFILE SCREEN ────────────────────────────────────────────
+function Profile({ onTeacherView }) {
+  return (
+    <div style={{ padding: "0 16px 16px" }}>
+      <div style={{ padding: "16px 0 12px" }}>
+        <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--text)" }}>Profile</h1>
+      </div>
+      <div className="card" style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 14, padding: 20 }}>
+        <div style={{ width: 56, height: 56, borderRadius: 28, background: "linear-gradient(135deg,#3B82F6,#2563EB)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 800, color: "#fff" }}>M</div>
+        <div>
+          <p style={{ fontSize: 17, fontWeight: 800, color: "var(--text)" }}>Maya Thompson</p>
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>Year 7 · {SCHOOL.name}</p>
+          <span className="chip chip-blue" style={{ marginTop: 6, display: "inline-flex" }}>Level 8 Explorer</span>
+        </div>
+      </div>
+      {[
+        { emoji: "🏫", label: "School", val: SCHOOL.name },
+        { emoji: "📚", label: "Year Level", val: "Year 7" },
+        { emoji: "🔥", label: "Current Streak", val: "7 days" },
+        { emoji: "⚡", label: "Total XP", val: "2,840" },
+      ].map(r => (
+        <div key={r.label} className="card" style={{ marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <span style={{ fontSize: 18 }}>{r.emoji}</span>
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>{r.label}</p>
+          </div>
+          <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>{r.val}</p>
+        </div>
+      ))}
+
+      <div style={{ height: 1, background: "var(--border)", margin: "16px 0" }} />
+
+      <button className="btn" style={{ width: "100%", background: "rgba(59,130,246,0.15)", color: "var(--blue)", padding: "12px", marginBottom: 10 }}
+        onClick={onTeacherView}>
+        👩‍🏫 Switch to Teacher View
+      </button>
+
+      <div className="card" style={{ background: "rgba(16,185,129,0.05)", borderColor: "var(--green)", padding: 14 }}>
+        <p style={{ fontSize: 12, color: "var(--muted)", textAlign: "center", lineHeight: 1.6 }}>
+          🔒 Your data is stored in AWS Sydney (ap-southeast-2) in compliance with the Australian Privacy Act 1988. Your school subscribes on your behalf — this app is <strong style={{ color: "var(--text)" }}>free for students</strong>.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ROOT ──────────────────────────────────────────────────
+function App() {
+  const [onboarded, setOnboarded] = useState(false);
+  const [tab, setTab] = useState("home");
+  const [subScreen, setSubScreen] = useState(null);
+
+  const navigate = (screen) => {
+    if (["home","learn","chat","progress","profile"].includes(screen)) {
+      setTab(screen); setSubScreen(null);
+    } else {
+      setSubScreen(screen);
+    }
+  };
+
+  if (!onboarded) return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div className="status-bar"><span>9:41</span><span>⚡ 87%</span></div>
+      <div className="screen"><Onboarding onDone={() => setOnboarded(true)} /></div>
+    </div>
+  );
+
+  // Teacher view is full-screen overlay
+  if (subScreen === "teacher") return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div className="status-bar"><span>9:41</span><span>⚡ 87%</span></div>
+      <div className="screen"><TeacherView onBack={() => setSubScreen(null)} /></div>
+    </div>
+  );
+
+  const renderScreen = () => {
+    if (subScreen === "audio") return <AudioPlayer navigate={navigate} />;
+    if (subScreen === "visual") return <VisualSnap />;
+    if (subScreen === "byte") return <ByteLearn />;
+    switch (tab) {
+      case "home": return <Home navigate={navigate} />;
+      case "learn": return <Learn navigate={navigate} />;
+      case "chat": return <Chat />;
+      case "progress": return <Progress />;
+      case "profile": return <Profile onTeacherView={() => setSubScreen("teacher")} />;
+      default: return <Home navigate={navigate} />;
+    }
+  };
+
+  const navItems = [
+    { id: "home", icon: "🏠", label: "Home" },
+    { id: "learn", icon: "📚", label: "Learn" },
+    { id: "chat", icon: "💬", label: "Chat" },
+    { id: "progress", icon: "📈", label: "Progress" },
+    { id: "profile", icon: "👤", label: "Profile" },
+  ];
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+      <div className="status-bar"><span>9:41</span><span>⚡ 87%</span></div>
+      <div className="screen">{renderScreen()}</div>
+      <div className="bottom-nav">
+        {navItems.map(n => (
+          <div key={n.id} className={`nav-item ${tab === n.id && !subScreen ? "active" : ""}`}
+            onClick={() => navigate(n.id)}>
+            <span className="nav-icon">{n.icon}</span>
+            <span className="nav-label" style={{ color: tab === n.id && !subScreen ? "var(--blue)" : "var(--muted)" }}>{n.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
